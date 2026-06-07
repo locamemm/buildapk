@@ -1,0 +1,31 @@
+name: Build APK (Buildozer Docker)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build APK using kivy/buildozer Docker image
+        env:
+          BUILD_CMD: buildozer android debug
+        run: |
+          docker run --rm -v ${{ github.workspace }}:/home/user/hostcwd -w /home/user/hostcwd kivy/buildozer:latest /bin/bash -lc "${BUILD_CMD}"
+
+      - name: Collect APK
+        run: |
+          mkdir -p apk_output
+          apk=$(find . -type f -name "*.apk" | head -n 1 || true)
+          if [ -n "$apk" ]; then cp "$apk" apk_output/; else echo "APK not found"; fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: apk_output/
