@@ -12,19 +12,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build APK using kivy/buildozer Docker image
+      - name: Show workspace files
+        run: |
+          ls -la
+
+      - name: Run Buildozer in Docker (capture logs)
         env:
           BUILD_CMD: buildozer android debug
         run: |
-          docker run --rm -v ${{ github.workspace }}:/home/user/hostcwd -w /home/user/hostcwd kivy/buildozer:latest /bin/bash -lc "${BUILD_CMD}"
-
-      - name: Collect APK
-        run: |
-          mkdir -p apk_output
+          mkdir -p build_logs apk_output
+          docker run --rm -v ${{ github.workspace }}:/home/user/hostcwd -w /home/user/hostcwd kivy/buildozer:latest /bin/bash -lc "${BUILD_CMD} 2>&1 | tee build_logs/buildozer.log" || true
+          # collect any apk
           apk=$(find . -type f -name "*.apk" | head -n 1 || true)
-          if [ -n "$apk" ]; then cp "$apk" apk_output/; else echo "APK not found"; fi
+          if [ -n "$apk" ]; then cp "$apk" apk_output/ || true; fi
 
-      - name: Upload APK artifact
+      - name: Upload build logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: build_logs/
+
+      - name: Upload APK artifact (if any)
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
